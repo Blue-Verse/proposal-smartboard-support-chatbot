@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="전자칠판 기술지원 챗봇 앱 구축 — 프로젝트 제안서" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/variable/woff2/SUIT-Variable.css" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['SUIT Variable', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          },
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              200: '#bae6fd',
+              600: '#0284c7',
+              700: '#0369a1'
+            }
+          },
+          boxShadow: {
+            soft: '0 10px 30px -18px rgba(15, 23, 42, 0.35)'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root { color-scheme: light; font-size: 16px; /* 12pt minimum base */ }
+    body {
+      font-family: 'SUIT Variable', sans-serif;
+      font-size: 1rem; /* 16px = 12pt */
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(14, 165, 233, 0.08), transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(2, 132, 199, 0.06), transparent 48%);
+    }
+
+    /* ─── doc-content typography (from harmony-link-be) ─── */
+    .doc-content h1, .doc-content h2, .doc-content h3, .doc-content h4 {
+      color: rgb(15 23 42); font-weight: 700; letter-spacing: -0.01em;
+      line-height: 1.3; margin-top: 1.6em; margin-bottom: 0.7em;
+    }
+    .doc-content h1 { font-size: 2rem; margin-top: 0.2em; }
+    .doc-content h2 { font-size: 1.4rem; }
+    .doc-content h3 { font-size: 1.15rem; }
+    .doc-content p, .doc-content li {
+      color: rgb(51 65 85); line-height: 1.8; font-size: 1rem;
+    }
+    .doc-content p, .doc-content ul, .doc-content ol,
+    .doc-content table, .doc-content pre, .doc-content blockquote {
+      margin-bottom: 1rem;
+    }
+    .doc-content ul, .doc-content ol { padding-left: 1.2rem; }
+    .doc-content ul { list-style: disc; }
+    .doc-content ol { list-style: decimal; }
+    .doc-content table {
+      width: 100%; border-collapse: collapse;
+      border: 1px solid rgb(226 232 240); border-radius: 0.75rem;
+      overflow: hidden; font-size: 1rem;
+    }
+    .doc-content th, .doc-content td {
+      border: 1px solid rgb(226 232 240); padding: 0.7rem 0.8rem;
+      text-align: left; vertical-align: top;
+    }
+    .doc-content th {
+      background: rgb(248 250 252); color: rgb(30 41 59); font-weight: 600;
+    }
+    .doc-content pre, .doc-content code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    .doc-content pre {
+      background: rgb(15 23 42); color: rgb(226 232 240);
+      padding: 1rem; border-radius: 0.75rem; overflow-x: auto;
+      font-size: 1rem; line-height: 1.65;
+    }
+    .doc-content p code, .doc-content li code,
+    .doc-content td code, .doc-content th code {
+      background: rgb(241 245 249); color: rgb(15 23 42);
+      border: 1px solid rgb(226 232 240); border-radius: 0.4rem;
+      padding: 0.08rem 0.4rem; font-size: 1em;
+    }
+    .doc-content blockquote {
+      border-left: 3px solid rgb(14 165 233); padding-left: 0.85rem;
+      color: rgb(71 85 105); background: rgb(240 249 255);
+      border-radius: 0.5rem; padding-top: 0.55rem; padding-bottom: 0.55rem;
+    }
+
+    /* ─── 12pt (16px) minimum font size ─── */
+    .text-xs { font-size: 1rem !important; }
+
+    /* ─── Timeline ─── */
+    .timeline { position: relative; padding-left: 2rem; }
+    .timeline::before {
+      content: ''; position: absolute; left: 0.6rem; top: 0.25rem; bottom: 0.25rem;
+      width: 2px; background: rgb(186 230 253);
+    }
+    .timeline-item { position: relative; margin-bottom: 1.75rem; }
+    .timeline-item::before {
+      content: ''; position: absolute; left: -1.65rem; top: 0.35rem;
+      width: 0.75rem; height: 0.75rem; border-radius: 50%;
+      background: rgb(2 132 199); border: 3px solid rgb(224 242 254);
+    }
+
+    /* ─── Page sections ─── */
+    .page-section { display: none; }
+    .page-section.active { display: block; }
+
+    /* ─── Mobile sidebar toggle ─── */
+    #sidebar-backdrop { display: none; }
+    #sidebar-backdrop.open { display: block; }
+    @media (max-width: 1023px) {
+      #sidebar { transform: translateX(-100%); transition: transform 0.2s ease; position: fixed; top: 0; left: 0; z-index: 40; height: 100vh; width: 80vw; max-width: 320px; }
+      #sidebar.open { transform: translateX(0); }
+    }
+  </style>
+  <title>전자칠판 기술지원 챗봇 앱 구축 — 프로젝트 제안서</title>
+</head>
+<body class="text-slate-800 font-sans antialiased">
+  <div class="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-10">
+
+    <!-- ─── Header ─── -->
+    <header class="mb-6 rounded-2xl border border-slate-200/70 bg-white/85 px-5 py-3 shadow-soft backdrop-blur">
+      <!-- Row 1: menu + logo (mobile & desktop) / title right-aligned on desktop -->
+      <div class="flex flex-wrap items-center gap-3">
+        <button id="sidebar-toggle" class="lg:hidden inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-sm font-medium text-slate-700 hover:border-sky-300 hover:text-sky-700">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          메뉴
+        </button>
+        <a href="#home" class="inline-flex items-center shrink-0 text-sm font-bold tracking-tight text-slate-800">
+          프로젝트 제안서
+        </a>
+        <!-- Desktop: push to right. Mobile: hidden here, shown as row 2 below -->
+        <div class="hidden sm:block ml-auto text-right">
+          <p class="text-sm font-semibold tracking-[0.04em] text-sky-700/90">전자칠판 기술지원 챗봇 앱 구축</p>
+          <p class="text-xs text-slate-400">프로젝트 제안서</p>
+        </div>
+      </div>
+    </header>
+
+    <div class="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+
+      <!-- ─── Sidebar ─── -->
+      <div id="sidebar-backdrop" class="fixed inset-0 bg-black/30 z-30 lg:hidden" onclick="closeSidebar()"></div>
+      <aside id="sidebar" class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-soft backdrop-blur lg:sticky lg:top-6 lg:h-[calc(100vh-4rem)] lg:overflow-auto">
+        <!-- sidebar nav starts directly -->
+        <nav id="nav" class="space-y-1">
+          <a href="#home" data-page="home" class="nav-link block rounded-xl border px-3 py-2 text-sm border-sky-200 bg-sky-50 font-medium text-sky-700">홈</a>
+          <div class="my-3 border-t border-slate-200"></div>
+          <p class="mb-2 mt-1 px-1 text-sm font-semibold tracking-[0.14em] text-slate-400">제안서</p>
+          <a href="#overview" data-page="overview" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">프로젝트 소개</a>
+          <a href="#estimate" data-page="estimate" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">견적서</a>
+          <a href="#manday" data-page="manday" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">공수계산서</a>
+          <a href="#prd" data-page="prd" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">PRD</a>
+          <div class="my-3 border-t border-slate-200"></div>
+          <p class="mb-2 mt-1 px-1 text-sm font-semibold tracking-[0.14em] text-slate-400">일정 & 경험</p>
+          <a href="#timeline" data-page="timeline" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">일정 제안</a>
+          <a href="#portfolio" data-page="portfolio" class="nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900">유사 프로젝트 경험</a>
+        </nav>
+      </aside>
+
+      <!-- ─── Main Content ─── -->
+      <main class="min-w-0">
+
+        <!-- ═══════════════════════════════════════════════ -->
+        <!-- PAGE: Home (Landing — shows everything)        -->
+        <!-- ═══════════════════════════════════════════════ -->
+        <div id="page-home" class="page-section active space-y-6">
+          <!-- Hero -->
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-6 shadow-soft backdrop-blur md:p-8">
+            <p class="mb-2 text-xs font-semibold tracking-[0.2em] text-sky-700/80">프로젝트 제안서</p>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">전자칠판 기술지원 챗봇 앱 구축</h1>
+            <p class="mt-3 max-w-3xl text-sm leading-7 text-slate-600 md:text-base">과거 AS 기록과 매뉴얼을 기반으로 24시간 즉각 응대하는 지능형 하이브리드 챗봇 앱을 구축합니다. iOS/Android 하이브리드 앱, 관리자 웹, RESTful API, 서버 환경까지 한 번에 구축하여 사용자에게 정확한 답변과 관련 동영상·PDF 가이드를 실시간으로 제공합니다.</p>
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <span class="inline-flex rounded-full border border-sky-200 bg-sky-100 px-2.5 py-1 text-sm font-semibold tracking-[0.12em] text-sky-700">13,500,000원 (VAT 별도)</span>
+              <span class="inline-flex rounded-full border border-sky-200 bg-sky-100 px-2.5 py-1 text-sm font-semibold tracking-[0.12em] text-sky-700">60일</span>
+              <span class="inline-flex rounded-full border border-amber-200 bg-amber-100 px-2.5 py-1 text-sm font-semibold tracking-[0.12em] text-amber-700">하이브리드 앱 · AI 챗봇</span>
+              <a href="https://www.wishket.com/project/154675/" target="_blank" rel="noopener noreferrer"
+                 class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-sm font-medium text-slate-500 transition hover:border-sky-300 hover:text-sky-700">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                원본 공고
+              </a>
+            </div>
+          </div>
+
+          <!-- Summary cards grid -->
+          <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <a href="#overview" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">소개</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">프로젝트 소개</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">프로젝트 분석, 핵심 요구사항 정리, 제안 포인트</p>
+            </a>
+            <a href="#estimate" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">비용</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">견적서</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">항목별 비용 산출 근거 및 상세 견적</p>
+            </a>
+            <a href="#manday" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">공수</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">공수계산서</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">기능별 개발 공수(man-day) 산출 내역</p>
+            </a>
+            <a href="#prd" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-amber-100 text-amber-700 border-amber-200">기획</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">PRD</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">기능 요구사항 정의서, 사용자 스토리, 기술 제약</p>
+            </a>
+            <a href="#timeline" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-amber-100 text-amber-700 border-amber-200">일정</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">일정 제안</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">단계별 마일스톤 및 산출물 일정표</p>
+            </a>
+            <a href="#portfolio" class="group rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-amber-100 text-amber-700 border-amber-200">경험</div>
+              <h2 class="text-lg font-semibold tracking-tight text-slate-900 group-hover:text-sky-700">유사 프로젝트 경험</h2>
+              <p class="mt-2 text-sm leading-7 text-slate-600">유사 프로젝트 수행 경험 및 기술 스택</p>
+            </a>
+          </div>
+
+          <!-- Quick stats -->
+          <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">10+</p>
+              <p class="mt-1 text-sm text-slate-500">완료 프로젝트</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">3+</p>
+              <p class="mt-1 text-sm text-slate-500">AI/RAG 구축 경험</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">5+</p>
+              <p class="mt-1 text-sm text-slate-500">Flutter 앱 출시</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">100%</p>
+              <p class="mt-1 text-sm text-slate-500">일정 준수율</p>
+            </div>
+          </div>
+
+          <!-- CTA -->
+          <div class="rounded-2xl border border-sky-200/70 bg-gradient-to-br from-sky-50 to-brand-50 p-6 text-center shadow-soft md:p-10">
+            <h2 class="text-xl font-bold tracking-tight text-slate-900 md:text-2xl">함께 만들어 가겠습니다</h2>
+            <p class="mx-auto mt-3 max-w-lg text-sm leading-7 text-slate-600">각 메뉴를 클릭하시면 상세 내용을 확인하실 수 있습니다.</p>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════ -->
+        <!-- PAGE: 프로젝트 소개 (Overview)                  -->
+        <!-- ═══════════════════════════════════════════════ -->
+        <div id="page-overview" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>프로젝트 소개</h1>
+              <blockquote>과거 AS 기록과 매뉴얼을 기반으로 24시간 즉각 응대하는 지능형 하이브리드 챗봇 앱을 구축합니다. iOS/Android 하이브리드 앱, 관리자 웹, RESTful API, 서버 환경까지 한 번에 구축하여 사용자에게 정확한 답변과 관련 동영상·PDF 가이드를 실시간으로 제공합니다.</blockquote>
+
+              <h2>프로젝트 개요</h2>
+              <table>
+                <tr><th>항목</th><th>내용</th></tr>
+                <tr><td>프로젝트명</td><td><a href="https://www.wishket.com/project/154675/" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline decoration-sky-300 hover:decoration-sky-500">전자칠판 기술지원 챗봇 앱 구축</a></td></tr>
+                <tr><td>카테고리</td><td>하이브리드 앱 · AI 챗봇</td></tr>
+                <tr><td>제안 금액</td><td>13,500,000원 (VAT 별도)</td></tr>
+                <tr><td>제안 기간</td><td>60일</td></tr>
+                <tr><td>핵심 기술</td><td>Flutter · NestJS · Next.js · PostgreSQL + pgvector · Docker</td></tr>
+              </table>
+
+              <h2>핵심 요구사항 분석</h2>
+              <ul>
+                <li>JSON 기반 AS 데이터의 Vector DB 색인 및 RAG 실시간 응답 (JSON 스키마 가이드 포함 제공)</li>
+                <li>동영상 라이브러리 키워드 검색 연동 — 답변 내 관련 동영상 링크 자동 삽입</li>
+                <li>iOS/Android 하이브리드 앱 — 챗봇 UI + PDF 특정 페이지 링크·동영상·이미지 등 리치 답변 포맷</li>
+                <li>관리자 페이지: 매뉴얼(PDF)·AS 자료(Excel)·동영상 업로드 후 Vector DB 자동 반영 파이프라인</li>
+                <li>동영상 라이브러리 등록/수정 관리 (제목/설명/키워드)</li>
+                <li>Ubuntu 22.04 물리 서버에 신규 웹 서비스 1개 추가 구축 (기존 서비스 격리 보장)</li>
+              </ul>
+
+              <h2>제안 포인트</h2>
+              <h3>1. AS 데이터 파이프라인 중심 설계</h3>
+              <p>PDF 매뉴얼과 Excel AS 기록을 일관된 JSON 스키마로 정제하고, 정제된 문서를 pgvector 기반 Vector DB에 색인하여 RAG(Retrieval-Augmented Generation) 흐름으로 답변을 생성합니다. 프로젝트 초기에 JSON 스키마 가이드와 샘플을 제공하여 AS 데이터 업로드·갱신 절차를 표준화합니다.</p>
+
+              <h3>2. 리치 답변 포맷 렌더링 체계</h3>
+              <p>답변 페이로드에 text, pdf_link(page), video_link, image_url 등의 타입을 명시하여 앱이 각 타입별 전용 컴포넌트(PDF 뷰어 딥링크, 동영상 썸네일 카드, 이미지 갤러리)로 렌더링합니다. 사용자는 단순 텍스트뿐 아니라 정확한 페이지와 동영상으로 문제 해결 경로를 바로 이동할 수 있습니다.</p>
+
+              <h3>3. 단일 코드베이스 하이브리드 앱</h3>
+              <p>Flutter 기반으로 iOS/Android를 단일 코드베이스로 개발하여 기능 확장과 유지보수 비용을 최소화합니다. 챗봇 UI는 기존 메신저 UX에 맞춘 버블형 레이아웃을 채택하고, 답변 포맷별로 풍부한 인터랙션을 제공합니다.</p>
+
+              <h3>4. 운영 친화적 관리자 페이지</h3>
+              <p>관리자가 PDF·Excel·동영상을 업로드하면 자동으로 파싱·임베딩·Vector DB 반영이 이루어지도록 업로드 파이프라인을 구성합니다. 처리 상태, 색인 결과, 오류 로그를 화면에서 즉시 확인할 수 있어 콘텐츠 담당자의 운영 난이도를 낮춥니다.</p>
+
+              <h3>5. 기존 서버 환경 비침해 배포</h3>
+              <p>기존 웹 서비스가 운영 중인 Ubuntu 22.04 물리 서버에 Docker 컨테이너와 Nginx 리버스 프록시를 활용하여 신규 서비스를 격리 배포합니다. 포트·리소스 충돌 없이 기존 서비스 가동을 유지합니다.</p>
+
+              <h2>사용 기술 및 툴</h2>
+              <h3>개발 기술</h3>
+              <div class="flex flex-wrap gap-2 not-prose mb-4">
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Flutter 3.x</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Dart</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">NestJS 10</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">TypeScript</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Next.js 14</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">PostgreSQL 16 + pgvector</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">OpenAI Embeddings / Chat API</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Docker · Nginx</span>
+                <span class="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sm font-medium text-sky-700">Ubuntu 22.04</span>
+              </div>
+              <h3>협업 및 커뮤니케이션</h3>
+              <div class="flex flex-wrap gap-2 not-prose">
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">Slack / 카카오톡</span>
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">Zoom / Google Meet</span>
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">Notion / Google Docs</span>
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">GitHub Issues</span>
+                <span class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-sm font-medium text-amber-700">Figma</span>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════ -->
+        <!-- PAGE: 견적서 (Estimate)                         -->
+        <!-- ═══════════════════════════════════════════════ -->
+        <div id="page-estimate" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>견적서</h1>
+              <blockquote>본 견적서는 프로젝트 요구사항 분석을 기반으로 산출되었습니다.</blockquote>
+
+              <h2>견적 요약</h2>
+              <table>
+                <tr><th>항목</th><th>내용</th></tr>
+                <tr><td>프로젝트명</td><td>전자칠판 기술지원 챗봇 앱 구축</td></tr>
+                <tr><td>제안 금액</td><td><strong>13,500,000원 (VAT 별도)</strong></td></tr>
+                <tr><td>제안 기간</td><td>60일</td></tr>
+                <tr><td>견적 유효기간</td><td>제안일로부터 30일</td></tr>
+              </table>
+
+              <h2>상세 견적 내역</h2>
+              <table>
+                <thead>
+                  <tr><th>구분</th><th>항목</th><th>수량</th><th>단가</th><th>금액</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>기획/설계</td><td>챗봇 시나리오·요구사항 정의, 화면 설계, JSON 스키마 가이드</td><td>1식</td><td>-</td><td>1,500,000원</td></tr>
+                  <tr><td>디자인</td><td>앱 UI/UX + 관리자 페이지 UI/UX (Figma)</td><td>1식</td><td>-</td><td>1,800,000원</td></tr>
+                  <tr><td>앱 개발</td><td>Flutter 하이브리드 앱 (iOS/Android) 개발</td><td>1식</td><td>-</td><td>3,400,000원</td></tr>
+                  <tr><td>백엔드 개발</td><td>RESTful API · RAG 엔진 · Vector DB 파이프라인</td><td>1식</td><td>-</td><td>3,200,000원</td></tr>
+                  <tr><td>관리자 웹</td><td>Next.js 기반 콘텐츠 관리 · 동영상 라이브러리 관리</td><td>1식</td><td>-</td><td>1,900,000원</td></tr>
+                  <tr><td>인프라</td><td>Ubuntu 물리 서버 환경 구축 · Docker 컨테이너 배포</td><td>1식</td><td>-</td><td>700,000원</td></tr>
+                  <tr><td>QA/안정화</td><td>통합 테스트 · 성능 튜닝 · 하자 보수 전 안정화</td><td>1식</td><td>-</td><td>1,000,000원</td></tr>
+                </tbody>
+                <tfoot>
+                  <tr><th colspan="4">합계 (VAT 별도)</th><th>13,500,000원 (VAT 별도)</th></tr>
+                </tfoot>
+              </table>
+
+              <h2>산정 근거</h2>
+              <ul>
+                <li>공고 제시 예산 15,000,000원 대비 90% 수준으로 제안 — 가격 경쟁력 확보</li>
+                <li>하이브리드 앱(iOS/Android) + 백엔드 + Vector DB + 관리자 웹 + 인프라 전체 일괄 구축 비용</li>
+                <li>유사 프로젝트(RAG 챗봇·Flutter 앱·NestJS 백엔드·관리자 웹) 수행 경험 기반 효율적 개발로 원가 절감</li>
+                <li>서버 호스팅비·도메인·외부 유료 API(OpenAI 등) 사용료는 클라이언트 실비 정산 (불포함)</li>
+              </ul>
+
+              <h2>포함 사항</h2>
+              <ul>
+                <li>소스 코드 전체 이관</li>
+                <li>개발 문서 (API 명세서, DB 스키마, 배포 가이드)</li>
+                <li>1개월 무상 하자 보수</li>
+                <li>배포 환경 세팅 (1회)</li>
+              </ul>
+
+              <h2>불포함 사항</h2>
+              <ul>
+                <li>서버 호스팅 비용 (AWS, Vercel 등)</li>
+                <li>도메인 구매 비용</li>
+                <li>외부 유료 API 사용 비용</li>
+                <li>하자 보수 기간 이후 유지보수</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════ -->
+        <!-- PAGE: 공수계산서 (Man-day Calculation)           -->
+        <!-- ═══════════════════════════════════════════════ -->
+        <div id="page-manday" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>공수계산서</h1>
+              <blockquote>기능별 개발 공수(Man-Day)를 산출하여 일정과 비용의 근거를 제시합니다.</blockquote>
+
+              <h2>공수 요약</h2>
+              <table>
+                <tr><th>구분</th><th>공수 (M/D)</th><th>비율</th></tr>
+                <tr><td>기획/설계</td><td>8 M/D</td><td>14%</td></tr>
+                <tr><td>디자인</td><td>9 M/D</td><td>16%</td></tr>
+                <tr><td>앱 개발 (FE)</td><td>12 M/D</td><td>21%</td></tr>
+                <tr><td>백엔드 개발</td><td>14 M/D</td><td>25%</td></tr>
+                <tr><td>관리자 웹</td><td>7 M/D</td><td>12%</td></tr>
+                <tr><td>인프라/배포</td><td>3 M/D</td><td>5%</td></tr>
+                <tr><td>QA/안정화</td><td>4 M/D</td><td>7%</td></tr>
+                <tr><th>합계</th><th>57 M/D</th><th>100%</th></tr>
+              </table>
+
+              <h2>기능별 상세 공수</h2>
+              <table>
+                <thead>
+                  <tr><th>기능</th><th>세부 작업</th><th>담당</th><th>공수 (M/D)</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td rowspan="2">기획/설계</td><td>챗봇 시나리오 · 요구사항 정의서 · JSON 스키마 가이드</td><td>기획</td><td>4</td></tr>
+                  <tr><td>화면 설계 · API 명세 · ERD</td><td>기획</td><td>4</td></tr>
+                  <tr><td rowspan="2">UI/UX 디자인</td><td>챗봇 앱 Figma 디자인</td><td>디자인</td><td>5</td></tr>
+                  <tr><td>관리자 웹 Figma 디자인</td><td>디자인</td><td>4</td></tr>
+                  <tr><td rowspan="3">챗봇 데이터 파이프라인</td><td>PDF/Excel → JSON 변환 유틸 · 임베딩 파이프라인</td><td>백엔드</td><td>4</td></tr>
+                  <tr><td>Vector DB(pgvector) 색인/검색 API</td><td>백엔드</td><td>3</td></tr>
+                  <tr><td>RAG 검색 + LLM 응답 합성 API</td><td>백엔드</td><td>3</td></tr>
+                  <tr><td>동영상 응답</td><td>동영상 라이브러리 매칭 · 답변 포맷(JSON) 구성</td><td>백엔드</td><td>2</td></tr>
+                  <tr><td>백엔드 공통</td><td>인증·권한·업로드 처리·파일 저장소 연동</td><td>백엔드</td><td>2</td></tr>
+                  <tr><td rowspan="3">하이브리드 앱</td><td>채팅 UI · 메시지 버블 · 입력 영역</td><td>앱</td><td>4</td></tr>
+                  <tr><td>리치 답변 포맷 렌더링 (PDF 딥링크·동영상·이미지)</td><td>앱</td><td>4</td></tr>
+                  <tr><td>네이티브 빌드 · 스토어 제출 대응</td><td>앱</td><td>4</td></tr>
+                  <tr><td rowspan="3">관리자 웹</td><td>로그인 · 권한 · 대시보드</td><td>웹</td><td>2</td></tr>
+                  <tr><td>콘텐츠 업로드(PDF/Excel/동영상) · 처리 상태 모니터링</td><td>웹</td><td>3</td></tr>
+                  <tr><td>동영상 라이브러리 CRUD (제목/설명/키워드)</td><td>웹</td><td>2</td></tr>
+                  <tr><td>인프라</td><td>Ubuntu 서버 환경 구축 · Docker 컨테이너 배포</td><td>인프라</td><td>3</td></tr>
+                  <tr><td>QA</td><td>통합 테스트 · 성능 튜닝 · 하자 보수 전 안정화</td><td>QA</td><td>4</td></tr>
+                </tbody>
+              </table>
+
+              <h2>산정 기준</h2>
+              <ul>
+                <li>1 M/D = 8시간 기준 (1인 1일 작업량)</li>
+                <li>주 5일 근무 기준</li>
+                <li>버퍼 10~15% 포함</li>
+                <li>유사 프로젝트 수행 경험 기반 효율적 개발</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════ -->
+        <!-- PAGE: PRD                                       -->
+        <!-- ═══════════════════════════════════════════════ -->
+        <div id="page-prd" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>PRD (Product Requirements Document)</h1>
+              <blockquote>프로젝트 요구사항을 정의하고 기능 범위를 명확히 합니다.</blockquote>
+
+              <h2>1. 프로젝트 배경 및 목적</h2>
+              <p>본 프로젝트는 전자칠판 제품의 AS 고객 문의에 대한 <strong>24시간 즉각 응대 체계</strong>를 마련하고, 상담원의 단순 반복 업무를 챗봇으로 이관하여 상담 효율을 높이기 위해 진행됩니다. 과거 AS 기록과 매뉴얼을 학습 데이터로 활용하여, 사용자에게 가장 정확하고 유용한 정보를 텍스트·PDF 페이지·관련 동영상 형태로 실시간 제공하는 지능형 비대면 기술지원 시스템을 구축하는 것이 목표입니다.</p>
+
+              <h2>2. 사용자 정의</h2>
+              <table>
+                <thead>
+                  <tr><th>사용자 유형</th><th>설명</th><th>주요 기능</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>최종 사용자</td><td>전자칠판 이용 고객 — 설치/고장/사용법 문의</td><td>챗봇 앱 이용, 질문 입력, 답변·PDF·동영상 확인, 대화 이력 조회</td></tr>
+                  <tr><td>관리자</td><td>AS 지원 콘텐츠 담당자 — 매뉴얼·AS 자료·동영상 갱신 담당</td><td>PDF/Excel/동영상 업로드, Vector DB 반영, 동영상 라이브러리 관리</td></tr>
+                </tbody>
+              </table>
+
+              <h2>3. 기능 요구사항</h2>
+              <h3>3.1 챗봇 데이터 처리</h3>
+              <ul>
+                <li><strong>[필수]</strong> 표준 JSON 스키마 정의 및 스키마 가이드 문서 제공</li>
+                <li><strong>[필수]</strong> PDF/Excel → JSON 변환 유틸 (관리자 업로드 시 자동 실행)</li>
+                <li><strong>[필수]</strong> JSON → Vector DB(pgvector) 임베딩 및 색인</li>
+                <li><strong>[필수]</strong> 질문 임베딩 기반 RAG 검색 + LLM 답변 합성</li>
+              </ul>
+
+              <h3>3.2 동영상 라이브러리</h3>
+              <ul>
+                <li><strong>[필수]</strong> 동영상 메타데이터(제목/설명/키워드) 기반 매칭</li>
+                <li><strong>[필수]</strong> 답변에 관련 동영상 링크 자동 삽입</li>
+              </ul>
+
+              <h3>3.3 하이브리드 앱 (iOS/Android)</h3>
+              <ul>
+                <li><strong>[필수]</strong> 채팅 UI — 질문 입력 및 답변 표시 (스트리밍 지원)</li>
+                <li><strong>[필수]</strong> 리치 답변 포맷 — 텍스트 / PDF 페이지 딥링크 / 동영상 바로가기 / 이미지 갤러리</li>
+                <li><strong>[필수]</strong> 대화 이력 저장 및 불러오기</li>
+              </ul>
+
+              <h3>3.4 관리자 웹</h3>
+              <ul>
+                <li><strong>[필수]</strong> 콘텐츠 업로드 — PDF 매뉴얼, Excel AS 자료, 동영상 파일</li>
+                <li><strong>[필수]</strong> 업로드 처리 상태 모니터링 및 오류 로그</li>
+                <li><strong>[필수]</strong> 동영상 라이브러리 CRUD (제목/설명/키워드)</li>
+                <li><strong>[필수]</strong> 관리자 로그인 · 권한</li>
+              </ul>
+
+              <h2>4. 비기능 요구사항</h2>
+              <table>
+                <thead>
+                  <tr><th>항목</th><th>요구사항</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>성능</td><td>챗봇 응답 시간 3초 이내 (일반 질문 기준), 동시 사용자 100명 처리</td></tr>
+                  <tr><td>보안</td><td>HTTPS, 관리자 페이지 인증/권한, 업로드 파일 MIME 검증</td></tr>
+                  <tr><td>가용성</td><td>기존 서버 서비스와 독립 컨테이너로 격리 (장애 전파 방지)</td></tr>
+                  <tr><td>확장성</td><td>Vector DB 문서 50만 건 규모까지 동일 아키텍처로 확장</td></tr>
+                  <tr><td>유지보수성</td><td>전체 소스 코드 인계 및 아키텍처 문서 제공</td></tr>
+                </tbody>
+              </table>
+
+              <h2>5. 기술 제약사항</h2>
+              <ul>
+                <li>서버 환경: 스마일서브 IDC 물리 서버, Ubuntu 22.04.5 LTS (기존 웹 서비스 운영 중)</li>
+                <li>앱 플랫폼: iOS 14+, Android 8+ (Flutter 하이브리드)</li>
+                <li>LLM: OpenAI 또는 Claude API 사용 (비용·응답 품질 기준 선정, 협의 가능)</li>
+                <li>Vector DB: PostgreSQL + pgvector (추가 서버·라이선스 비용 없음)</li>
+                <li>원본 AS 데이터(JSON)는 클라이언트가 제공하며, 제공된 스키마 가이드에 맞춰 정리</li>
+              </ul>
+
+              <h2>6. 범위 외 사항 (Out of Scope)</h2>
+              <ul>
+                <li>전자칠판 하드웨어 제어 또는 원격 제어 기능</li>
+                <li>실시간 상담원 연결 기능 (추후 단계 확장 가능)</li>
+                <li>다국어 응대 (1차 구축 범위는 한국어 기준)</li>
+                <li>상담 이력 기반 개인화 AI 모델 파인튜닝</li>
+                <li>앱스토어·구글플레이 유료 결제 모듈</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════ -->
+        <!-- PAGE: 일정 제안 (Timeline)                      -->
+        <!-- ═══════════════════════════════════════════════ -->
+        <div id="page-timeline" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>일정 제안</h1>
+              <blockquote>총 60일 기준 단계별 마일스톤 및 산출물을 제안합니다.</blockquote>
+
+              <h2>전체 일정 요약</h2>
+              <table>
+                <thead>
+                  <tr><th>단계</th><th>기간</th><th>주요 산출물</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Phase 1 · 기획/설계</td><td>Day 1–10</td><td>요구사항 정의서, 화면 설계, JSON 스키마 가이드, API 명세, ERD</td></tr>
+                  <tr><td>Phase 2 · UI/UX 디자인</td><td>Day 8–18 (Phase 1과 일부 병렬)</td><td>앱 UI/UX · 관리자 웹 UI/UX Figma 원본</td></tr>
+                  <tr><td>Phase 3 · 백엔드 · Vector DB</td><td>Day 15–40</td><td>RESTful API, RAG 엔진, Vector DB 색인 파이프라인</td></tr>
+                  <tr><td>Phase 4 · 앱 · 관리자 웹 개발</td><td>Day 18–50</td><td>Flutter 하이브리드 앱, Next.js 관리자 웹</td></tr>
+                  <tr><td>Phase 5 · 통합 · 인프라 · QA</td><td>Day 48–60</td><td>서버 배포, 통합 테스트, 스토어 제출, 안정화</td></tr>
+                </tbody>
+              </table>
+            </article>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <h2 class="mb-4 text-sm font-semibold tracking-[0.14em] text-slate-500">상세 타임라인</h2>
+            <div class="timeline">
+              <div class="timeline-item">
+                <p class="text-sm font-semibold tracking-[0.14em] text-sky-700">PHASE 1</p>
+                <h4 class="text-base font-semibold text-slate-900">기획 및 설계</h4>
+                <p class="mb-1 text-sm font-semibold text-amber-600">Day 1–10</p>
+                <p class="text-sm leading-7 text-slate-600">챗봇 시나리오·요구사항·기능 정의, 앱/관리자 화면 설계, JSON 스키마 가이드, API 명세, ERD 작성</p>
+                <ul class="mt-2 list-disc pl-5 text-sm text-slate-500">
+                  <li>산출물: 요구사항 정의서, 화면 설계서, JSON 스키마 가이드, API 명세서, ERD</li>
+                </ul>
+              </div>
+
+              <div class="timeline-item">
+                <p class="text-sm font-semibold tracking-[0.14em] text-sky-700">PHASE 2</p>
+                <h4 class="text-base font-semibold text-slate-900">UI/UX 디자인</h4>
+                <p class="mb-1 text-sm font-semibold text-amber-600">Day 8–18</p>
+                <p class="text-sm leading-7 text-slate-600">챗봇 앱과 관리자 웹에 대한 Figma 기반 UI/UX 디자인. 기획과 일부 병렬 진행으로 일정 단축.</p>
+                <ul class="mt-2 list-disc pl-5 text-sm text-slate-500">
+                  <li>산출물: Figma 디자인 원본 (앱 + 관리자 웹), 디자인 시스템</li>
+                </ul>
+              </div>
+
+              <div class="timeline-item">
+                <p class="text-sm font-semibold tracking-[0.14em] text-sky-700">PHASE 3</p>
+                <h4 class="text-base font-semibold text-slate-900">백엔드 · Vector DB 구축</h4>
+                <p class="mb-1 text-sm font-semibold text-amber-600">Day 15–40</p>
+                <p class="text-sm leading-7 text-slate-600">NestJS 기반 RESTful API, PDF/Excel → JSON 변환·임베딩 파이프라인, pgvector Vector DB 색인, RAG 검색 + LLM 답변 합성 엔진, 동영상 라이브러리 매칭 API 구축.</p>
+                <ul class="mt-2 list-disc pl-5 text-sm text-slate-500">
+                  <li>산출물: API 엔드포인트, Vector DB 스키마, RAG 엔진, 동영상 매칭 로직</li>
+                </ul>
+              </div>
+
+              <div class="timeline-item">
+                <p class="text-sm font-semibold tracking-[0.14em] text-sky-700">PHASE 4</p>
+                <h4 class="text-base font-semibold text-slate-900">앱 · 관리자 웹 개발</h4>
+                <p class="mb-1 text-sm font-semibold text-amber-600">Day 18–50</p>
+                <p class="text-sm leading-7 text-slate-600">Flutter 하이브리드 앱(챗봇 UI · 리치 답변 렌더링 · 네이티브 빌드)과 Next.js 관리자 웹(콘텐츠 업로드 · 동영상 라이브러리 CRUD · 모니터링) 개발.</p>
+                <ul class="mt-2 list-disc pl-5 text-sm text-slate-500">
+                  <li>산출물: iOS/Android 앱 바이너리, 관리자 웹 배포본</li>
+                </ul>
+              </div>
+
+              <div class="timeline-item">
+                <p class="text-sm font-semibold tracking-[0.14em] text-sky-700">PHASE 5</p>
+                <h4 class="text-base font-semibold text-slate-900">통합 · 인프라 · QA</h4>
+                <p class="mb-1 text-sm font-semibold text-amber-600">Day 48–60</p>
+                <p class="text-sm leading-7 text-slate-600">Ubuntu 서버에 Docker 기반 신규 서비스 배포, 기존 서비스 격리 검증, 통합 테스트, 앱스토어 제출 대응, 성능 튜닝, 인수 테스트 지원.</p>
+                <ul class="mt-2 list-disc pl-5 text-sm text-slate-500">
+                  <li>산출물: 운영 배포본, 시스템 아키텍처 문서, 운영 가이드, 인수 테스트 보고서</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h2>마일스톤 체크포인트</h2>
+              <table>
+                <thead>
+                  <tr><th>마일스톤</th><th>시점</th><th>검수 기준</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>M1 · 설계 완료</td><td>Day 10</td><td>요구사항·화면 설계·JSON 스키마 가이드 승인</td></tr>
+                  <tr><td>M2 · 디자인 확정</td><td>Day 18</td><td>앱/관리자 웹 Figma 원본 승인</td></tr>
+                  <tr><td>M3 · 백엔드 α</td><td>Day 35</td><td>RAG 응답 API 기본 동작, Vector DB 색인 확인</td></tr>
+                  <tr><td>M4 · 앱·웹 통합 β</td><td>Day 50</td><td>앱에서 질문→답변, 관리자 웹에서 업로드 정상 동작</td></tr>
+                  <tr><td>M5 · 서비스 오픈</td><td>Day 60</td><td>서버 배포 완료, 스토어 제출, 최종 인수 테스트 통과</td></tr>
+                </tbody>
+              </table>
+
+              <h2>커뮤니케이션 계획</h2>
+              <table>
+                <tr><th>항목</th><th>방식</th><th>주기</th></tr>
+                <tr><td>일일 진행 공유</td><td>Slack / 카카오톡</td><td>매일</td></tr>
+                <tr><td>주간 미팅</td><td>Zoom / Google Meet</td><td>주 1회</td></tr>
+                <tr><td>마일스톤 리뷰</td><td>화면 공유 + 문서</td><td>단계 완료 시</td></tr>
+                <tr><td>이슈 트래킹</td><td>GitHub Issues</td><td>상시</td></tr>
+              </table>
+            </article>
+          </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════════ -->
+        <!-- PAGE: 포트폴리오 (Portfolio)                     -->
+        <!-- ═══════════════════════════════════════════════ -->
+        <div id="page-portfolio" class="page-section space-y-6">
+          <div class="rounded-2xl border border-slate-200/70 bg-white/95 p-5 shadow-soft backdrop-blur md:p-8">
+            <article class="doc-content">
+              <h1>유사 프로젝트 경험</h1>
+              <blockquote>본 프로젝트와 유사한 기능/기술 스택을 활용한 수행 경험을 소개합니다.</blockquote>
+            </article>
+          </div>
+
+          <!-- Stats row -->
+          <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">10+</p>
+              <p class="mt-1 text-sm text-slate-500">완료 프로젝트</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">3+</p>
+              <p class="mt-1 text-sm text-slate-500">AI/RAG 구축 경험</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">5+</p>
+              <p class="mt-1 text-sm text-slate-500">Flutter 앱 출시</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 text-center shadow-soft backdrop-blur">
+              <p class="text-2xl font-bold text-sky-700">100%</p>
+              <p class="mt-1 text-sm text-slate-500">일정 준수율</p>
+            </div>
+          </div>
+
+          <!-- Portfolio cards -->
+          <div class="space-y-4">
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft backdrop-blur md:p-8">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">AI · 자동화</div>
+              <h3 class="text-lg font-semibold tracking-tight text-slate-900">AI Agent 개발 프레임워크</h3>
+              <p class="mt-1 text-sm text-slate-400">AI/LLM · RAG · MCP · 47일간 236 커밋</p>
+              <div class="mt-3 doc-content">
+                <h4>프로젝트 개요</h4>
+                <p>멀티 에이전트 오케스트레이션(Claude, Gemini, Codex, Jules)과 134+ 스킬 모듈, 839 지식 문서 기반 RAG 파이프라인을 구축한 AI-Native 개발 프레임워크입니다.</p>
+                <h4>핵심 기능</h4>
+                <ul>
+                  <li>RAG 기반 지식 검색 및 응답 합성 파이프라인</li>
+                  <li>멀티 LLM 에이전트 오케스트레이션</li>
+                  <li>문서 임베딩 · Vector 검색 · 컨텍스트 주입</li>
+                  <li>MCP(Model Context Protocol) 연동 표준화</li>
+                </ul>
+                <h4>본 프로젝트와의 유사점</h4>
+                <p>본 공고의 핵심인 <strong>JSON 기반 AS 데이터 → 임베딩 → Vector DB 색인 → RAG 질의응답</strong> 전 파이프라인을 이미 구축·운영한 경험이 있습니다. 매뉴얼 PDF와 AS 기록 Excel을 정제하여 동일 방식의 챗봇 엔진으로 전환할 수 있습니다.</p>
+                <h4>기술 스택</h4>
+                <div class="flex flex-wrap gap-1.5 not-prose">
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">TypeScript</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Claude Agent SDK</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">React · Hono · Vite</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">PostgreSQL</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">MCP</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft backdrop-blur md:p-8">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">하이브리드 앱 · 관리자 웹</div>
+              <h3 class="text-lg font-semibold tracking-tight text-slate-900">Harmony Link — 멀티플랫폼 관리 플랫폼</h3>
+              <p class="mt-1 text-sm text-slate-400">Flutter 앱 + NestJS 백엔드 + Next.js 관리자 웹 · 6개월</p>
+              <div class="mt-3 doc-content">
+                <h4>프로젝트 개요</h4>
+                <p>Flutter 기반 모바일 앱, NestJS RESTful API, Next.js 관리자 웹을 단일 프로젝트에서 동시에 구축한 B2B SaaS 플랫폼. AI 건강 분석(OpenAI), 전자서명, 멀티테넌트 아키텍처를 포함.</p>
+                <h4>핵심 기능</h4>
+                <ul>
+                  <li>Flutter 크로스플랫폼 모바일 앱 (iOS/Android 단일 코드베이스)</li>
+                  <li>NestJS 기반 RESTful API 140+ 엔드포인트</li>
+                  <li>Next.js 관리자 웹 — 콘텐츠 관리 · 사용자 관리</li>
+                  <li>AI 분석 엔진 연동 (OpenAI API)</li>
+                  <li>AWS CDK 기반 인프라 자동화</li>
+                </ul>
+                <h4>본 프로젝트와의 유사점</h4>
+                <p>공고의 <strong>iOS/Android 하이브리드 앱 + RESTful API + 관리자 웹 + 외부 LLM API 연동</strong> 구성과 구조적으로 동일합니다. 동일한 기술 스택(Flutter, NestJS, Next.js)과 구조로 진행 가능합니다.</p>
+                <h4>기술 스택</h4>
+                <div class="flex flex-wrap gap-1.5 not-prose">
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Flutter</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">NestJS</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Next.js</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">MySQL</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">OpenAI API</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">AWS CDK · Docker</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-5 shadow-soft backdrop-blur md:p-8">
+              <div class="mb-3 inline-flex rounded-full border px-2.5 py-1 text-sm font-semibold tracking-[0.12em] bg-sky-100 text-sky-700 border-sky-200">Flutter 크로스플랫폼</div>
+              <h3 class="text-lg font-semibold tracking-tight text-slate-900">Fortune App — 사주 기반 운세 앱</h3>
+              <p class="mt-1 text-sm text-slate-400">Flutter · iOS/Android 동시 출시 · 3개월</p>
+              <div class="mt-3 doc-content">
+                <h4>프로젝트 개요</h4>
+                <p>3개월 내 기획·디자인·개발·양대 스토어 출시를 완료한 Flutter 크로스플랫폼 앱. 305 Dart 파일, ~16,355 LOC, 12+ 화면 규모.</p>
+                <h4>핵심 기능</h4>
+                <ul>
+                  <li>Flutter 기반 단일 코드베이스 iOS/Android 동시 출시</li>
+                  <li>외부 API(LF3) 연동 및 결과 렌더링</li>
+                  <li>Clean Architecture + BLoC/Cubit 상태 관리</li>
+                  <li>Firebase Auth · Analytics · Crashlytics · Remote Config</li>
+                  <li>포인트/리워드 시스템 및 결과 공유 기능</li>
+                </ul>
+                <h4>본 프로젝트와의 유사점</h4>
+                <p>공고의 <strong>60일 단기 일정 + iOS/Android 하이브리드 앱 + 외부 API 응답 렌더링</strong> 조건을 동일 규모·동일 기간에 완성한 경험이 있습니다. 스토어 제출 일정·심사 대응 노하우를 그대로 적용할 수 있습니다.</p>
+                <h4>기술 스택</h4>
+                <div class="flex flex-wrap gap-1.5 not-prose">
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Flutter 3.22</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Dart</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Firebase</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">Node.js</span>
+                  <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-sm text-slate-500">BLoC · Retrofit · Dio</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CTA -->
+          <div class="rounded-2xl border border-sky-200/70 bg-gradient-to-br from-sky-50 to-brand-50 p-6 text-center shadow-soft md:p-10">
+            <h2 class="text-xl font-bold tracking-tight text-slate-900 md:text-2xl">함께 만들어 가겠습니다</h2>
+            <p class="mx-auto mt-3 max-w-lg text-sm leading-7 text-slate-600">프로젝트에 대해 더 자세한 논의를 원하시면 미팅을 신청해 주세요.</p>
+          </div>
+        </div>
+
+        <!-- ─── Bottom Page Navigation ─── -->
+        <div id="page-nav" class="mt-6 flex items-center justify-between gap-4" style="display:none;">
+          <a id="nav-prev" href="#home"
+             class="group flex items-center gap-2 rounded-2xl border border-slate-200/70 bg-white/90 px-5 py-3 shadow-soft backdrop-blur transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white">
+            <svg class="w-5 h-5 text-slate-400 transition group-hover:text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            <span>
+              <span class="block text-xs text-slate-400">이전</span>
+              <span id="nav-prev-label" class="block text-sm font-semibold text-slate-700 group-hover:text-sky-700">홈</span>
+            </span>
+          </a>
+          <a id="nav-next" href="#overview"
+             class="group flex items-center gap-2 rounded-2xl border border-slate-200/70 bg-white/90 px-5 py-3 shadow-soft backdrop-blur transition hover:-translate-y-0.5 hover:border-sky-200 hover:bg-white text-right ml-auto">
+            <span>
+              <span class="block text-xs text-slate-400">다음</span>
+              <span id="nav-next-label" class="block text-sm font-semibold text-slate-700 group-hover:text-sky-700">프로젝트 소개</span>
+            </span>
+            <svg class="w-5 h-5 text-slate-400 transition group-hover:text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </a>
+        </div>
+
+      </main>
+    </div>
+
+    <footer class="mt-10 border-t border-slate-200 pt-6 text-xs text-slate-500">
+      &copy; 2026 &middot; 본 제안서는 전자칠판 기술지원 챗봇 앱 구축 프로젝트를 위해 작성되었습니다.
+    </footer>
+  </div>
+
+  <!-- ─── SPA Router ─── -->
+  <script>
+    const pages = ['home', 'overview', 'estimate', 'manday', 'prd', 'timeline', 'portfolio'];
+    const pageLabels = {
+      home: '홈', overview: '프로젝트 소개', estimate: '견적서',
+      manday: '공수계산서', prd: 'PRD', timeline: '일정 제안', portfolio: '유사 프로젝트 경험'
+    };
+
+    function navigate(pageId) {
+      if (!pages.includes(pageId)) pageId = 'home';
+      // Hide all pages
+      document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+      // Show target
+      const target = document.getElementById('page-' + pageId);
+      if (target) target.classList.add('active');
+      // Update nav
+      document.querySelectorAll('.nav-link').forEach(link => {
+        if (link.dataset.page === pageId) {
+          link.className = 'nav-link block rounded-xl border px-3 py-2 text-sm border-sky-200 bg-sky-50 font-medium text-sky-700';
+        } else {
+          link.className = 'nav-link block rounded-xl border border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900';
+        }
+      });
+      // Update bottom page navigation
+      updatePageNav(pageId);
+      // Scroll to top
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      // Close mobile sidebar
+      closeSidebar();
+    }
+
+    function updatePageNav(pageId) {
+      const nav = document.getElementById('page-nav');
+      const idx = pages.indexOf(pageId);
+      const prevBtn = document.getElementById('nav-prev');
+      const nextBtn = document.getElementById('nav-next');
+      const prevLabel = document.getElementById('nav-prev-label');
+      const nextLabel = document.getElementById('nav-next-label');
+
+      // Show nav on all pages except home
+      nav.style.display = (pageId === 'home') ? 'none' : 'flex';
+
+      // Previous button
+      if (idx > 0) {
+        prevBtn.href = '#' + pages[idx - 1];
+        prevLabel.textContent = pageLabels[pages[idx - 1]];
+        prevBtn.style.visibility = 'visible';
+      } else {
+        prevBtn.style.visibility = 'hidden';
+      }
+
+      // Next button
+      if (idx < pages.length - 1) {
+        nextBtn.href = '#' + pages[idx + 1];
+        nextLabel.textContent = pageLabels[pages[idx + 1]];
+        nextBtn.style.visibility = 'visible';
+      } else {
+        nextBtn.style.visibility = 'hidden';
+      }
+    }
+
+    function closeSidebar() {
+      document.getElementById('sidebar').classList.remove('open');
+      document.getElementById('sidebar-backdrop').classList.remove('open');
+    }
+
+    // Hash routing
+    function handleHash() {
+      const hash = (location.hash || '#home').replace('#', '');
+      navigate(hash);
+    }
+    window.addEventListener('hashchange', handleHash);
+    window.addEventListener('DOMContentLoaded', handleHash);
+
+    // Mobile sidebar toggle
+    document.getElementById('sidebar-toggle').addEventListener('click', function() {
+      document.getElementById('sidebar').classList.toggle('open');
+      document.getElementById('sidebar-backdrop').classList.toggle('open');
+    });
+  </script>
+</body>
+</html>
